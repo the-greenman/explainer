@@ -41,6 +41,8 @@ export class ExplainerMotion extends HTMLElement {
   private raf = 0;
   private last = 0;
   private reduced = false;
+  /** Under reduced motion: the reader has asked for a position (seek, scrub slider, scrolling in scrub mode), so paint it. */
+  private sought = false;
   private printing = false;
   private resumeAfterPrint = 0;
   private cleanup: (() => void)[] = [];
@@ -116,7 +118,7 @@ export class ExplainerMotion extends HTMLElement {
 
     const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
     this.reduced = !!mq?.matches;
-    const onMq = () => { this.reduced = !!mq?.matches; this.rate = 0; this.bindMode(); };
+    const onMq = () => { this.reduced = !!mq?.matches; this.sought = false; this.rate = 0; this.bindMode(); };
     mq?.addEventListener?.('change', onMq);
     const unsub = this.store.subscribe(() => this.paint());
     // print: show the still, then restore
@@ -147,13 +149,19 @@ export class ExplainerMotion extends HTMLElement {
   private bindMode() {
     this.unbind();
     this.unbind = () => {};
-    if (this.reduced) { this.stop(); this.paint(); return; } // sits at the still, nothing bound
     const d = {
       forward: () => this.run(this.baseRate),
       reverse: () => this.run(-this.baseRate),
       pause: () => this.stop(),
       seekFraction: (f: number) => this.seek(f),
     };
+    if (this.reduced) {
+      // nothing plays by itself; only scrolling a scrub element moves it, because that motion is the reader's own
+      this.stop();
+      if (this.playMode === 'scrub') this.unbind = bindScrub(this, this.getAttribute('scrub-root'), d);
+      this.paint();
+      return;
+    }
     switch (this.playMode) {
       case 'enter': this.unbind = bindEnter(this, d); break;
       case 'scrub': this.unbind = bindScrub(this, this.getAttribute('scrub-root'), d); break;
@@ -177,10 +185,10 @@ export class ExplainerMotion extends HTMLElement {
 
   private fullData() { return { variant: this.getAttribute('variant') ?? undefined, ...this._data }; }
 
-  /** The p that is painted: the still under reduced motion or print, else the clock's. */
+  /** The p that is painted: the still under print, and under reduced motion until the reader asks for a position; else the clock's. */
   private paintedP() {
     const data = this.fullData();
-    return this.reduced || this.printing ? stillP(this.comp!, data, this.items, this.dur) : this.p;
+    return this.printing || (this.reduced && !this.sought) ? stillP(this.comp!, data, this.items, this.dur) : this.p;
   }
 
   private paint() {
@@ -218,7 +226,7 @@ export class ExplainerMotion extends HTMLElement {
   }
   pause() { this.stop(); }
   /** Go to progress `p` (0..1) of the element's own clock and paint. Pure in p: any order of seeks gives the same DOM. */
-  seek(p: number) { this.t = clamp01(p) * this.dur; this.paint(); }
+  seek(p: number) { this.t = clamp01(p) * this.dur; this.sought = true; this.paint(); }
   /** Signed speed multiplier (negative plays backwards) and start playing, like the player. 0 pauses. */
   setRate(r: number) { if (r) this.run(r); else this.stop(); }
 

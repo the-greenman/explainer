@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-11
+
+### Changed
+- `<explainer-motion>` under `prefers-reduced-motion: reduce`: it still opens on the still and never plays by itself (`play`, `enter`, `hover`), but a position the reader asks for is painted: `seek(p)`, the scrub slider and step buttons, and in `scrub` mode the scroll position (the reader's own motion). Before, every paint showed the still, so a reduced-motion reader could not step through or scroll a story. `<explainer-player>` is unchanged. (the-greenman/muDemocracy.org, the small democracy story)
+
 ## [0.5.0] - 2026-10-12
 
 ### Experimental

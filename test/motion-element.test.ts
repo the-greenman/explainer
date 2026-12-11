@@ -124,9 +124,30 @@ test('print shows the still and afterprint restores; reduced motion shows the st
   assert.equal(el.innerHTML, at0);
 
   reducedNow = true; mqListeners.forEach((f) => f());
-  assert.equal(el.innerHTML, printed);
-  el.seek(0);
-  assert.equal(el.innerHTML, printed);
+  assert.equal(el.innerHTML, printed); // reduced motion opens on the still
+  el.play();
+  assert.equal(el.playing, false); // and nothing plays by itself
+  el.seek(0); // but a position the reader asks for is painted
+  assert.equal(el.innerHTML, at0);
   reducedNow = false; mqListeners.forEach((f) => f());
   assert.equal(el.innerHTML, at0);
+});
+
+test('reduced motion: scrub mode still follows the scroll', () => {
+  reducedNow = true;
+  const g = globalThis as any;
+  g.innerHeight = 800;
+  const rect = (HTMLElement.prototype as any).getBoundingClientRect;
+  // halfway through the viewport: top at 400 of 800, height 0
+  (HTMLElement.prototype as any).getBoundingClientRect = () => ({ top: 400, height: 0 });
+  try {
+    const el = make({ renders: NUM, dur: '4', play: 'scrub' });
+    el.items = items;
+    el.data = data;
+    // bindScrub seeks to the element's scroll fraction at once, so the painted p is the clock's, not the still
+    assert.equal(el.p, 0.5); // the scroll position, not the still (1)
+    const scrolled = el.innerHTML;
+    el.seek(1);
+    assert.notEqual(el.innerHTML, scrolled);
+  } finally { reducedNow = false; (HTMLElement.prototype as any).getBoundingClientRect = rect; }
 });
